@@ -80,8 +80,8 @@
   }
   function label(party, kind) {
     var sup = party.type === 'supplier';
-    if (kind === 'charge') return sup ? 'مشتريات آجلة (علينا له)' : 'دين جديد (عليه)';
-    return sup ? 'دفعنا له' : 'دفعة (دفع)';
+    if (kind === 'charge') return sup ? 'مشتريات آجلة' : 'دين جديد';
+    return sup ? 'دفعنا له' : 'دفعة';
   }
   function balanceWord(party, bal) {
     if (party.type === 'supplier') return bal >= 0 ? 'علينا له' : 'دفعنا زيادة';
