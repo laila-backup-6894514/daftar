@@ -349,6 +349,15 @@
       }).join('') + '</select></div>' +
       '<button class="btn primary" data-act="save-settings" style="width:100%">حفظ</button>' +
 
+      '<div class="section-title">قفل التطبيق</div>' +
+      (hasPin()
+        ? '<div class="stat" style="margin-bottom:10px"><div class="l">القفل شغال</div><div class="v" style="font-size:16px">التطبيق بيسأل على الرقم السري كل ما يتفتح</div></div>' +
+          '<div class="btn-row"><button class="btn" data-act="change-pin">تغيير الرقم السري</button>' +
+          '<button class="btn danger" data-act="remove-pin">شيل القفل</button></div>'
+        : '<div class="hint">مفيش قفل دلوقتي. لو الموبايل اتفتح، أي حد يشوف ديون الناس.</div>' +
+          '<div class="btn-row"><button class="btn primary" data-act="set-pin">اقفل التطبيق برقم سري</button></div>') +
+      '<div class="warn-box" style="margin-top:10px">لو نسيت الرقم السري، البيانات اللي على الجهاز مش هتفتح، ومفيش طريقة نرجّعها غير نسخة احتياطية من ملف. نزّل نسخة كل ما تسجل شغل مهم.</div>' +
+
       '<div class="section-title">بيانات تجريبية</div>' +
       '<div class="hint">بيانات وهمية لمحل خيالي (١٠٠ حساب وحركات على ٦ شهور) عشان تشوف الشكل والتقارير. مش بيانات حقيقية، وتتمسح بزرار.</div>' +
       '<div class="btn-row">' +
@@ -655,6 +664,133 @@
     fr.readAsText(file);
   }
 
+  /* ---------------- قفل التطبيق ---------------- */
+  var unlocked = false;
+  function simpleHash(str) {
+    var h = 5381;
+    for (var i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0;
+    return 's' + (h >>> 0).toString(36);
+  }
+  function hashPin(pin, salt) {
+    var data = salt + ':' + pin;
+    if (window.crypto && window.crypto.subtle && window.TextEncoder) {
+      return window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(data)).then(function (buf) {
+        return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+      }, function () { return simpleHash(data); });
+    }
+    return Promise.resolve(simpleHash(data));
+  }
+  function hasPin() { return !!(state.db.settings && state.db.settings.pinHash); }
+
+  function showLock() {
+    var el = document.createElement('div');
+    el.className = 'lock';
+    el.id = 'lockScreen';
+    el.innerHTML =
+      '<div class="lock-box">' +
+        '<div class="lock-ico">🔒</div>' +
+        '<h2>' + esc((state.db.shop && state.db.shop.name) || 'دفتر الديون') + '</h2>' +
+        '<p>ادخل الرقم السري عشان تفتح</p>' +
+        '<input id="pinIn" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="••••">' +
+        '<div class="err" id="pinErr"></div>' +
+        '<button class="btn primary" id="pinGo" style="width:100%">افتح</button>' +
+        '<button class="btn ghost" id="pinForgot" style="width:100%;margin-top:8px">نسيت الرقم؟</button>' +
+        '<input type="file" id="lockImport" accept="application/json,.json" class="hidden">' +
+      '</div>';
+    document.body.appendChild(el);
+    var input = el.querySelector('#pinIn');
+    setTimeout(function () { input.focus(); }, 100);
+    function tryOpen() {
+      var pin = input.value.trim();
+      if (!pin) { el.querySelector('#pinErr').textContent = 'اكتب الرقم'; return; }
+      hashPin(pin, state.db.settings.pinSalt || '').then(function (h) {
+        if (h === state.db.settings.pinHash) {
+          unlocked = true;
+          el.remove();
+          toast('أهلًا بيك', 'ok');
+        } else {
+          el.querySelector('#pinErr').textContent = 'الرقم غلط، جرب تاني';
+          input.value = '';
+          input.focus();
+        }
+      });
+    }
+    el.querySelector('#pinGo').addEventListener('click', tryOpen);
+    input.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') tryOpen(); });
+    el.querySelector('#pinForgot').addEventListener('click', function () {
+      var e = el.querySelector('#pinErr');
+      e.innerHTML = 'لو الرقم ضاع، البيانات اللي على الجهاز مش هتفتح. الطريقة الوحيدة إنك ترجّع نسخة احتياطية من ملف — هي بترجع البيانات وبتشيل القفل.';
+      el.querySelector('#lockImport').click();
+    });
+    el.querySelector('#lockImport').addEventListener('change', function (ev) {
+      var f = ev.target.files && ev.target.files[0];
+      if (!f) return;
+      var fr = new FileReader();
+      fr.onload = function () {
+        var obj;
+        try { obj = JSON.parse(String(fr.result)); } catch (err) { el.querySelector('#pinErr').textContent = 'الملف مش صحيح'; return; }
+        var v = C.validateImport(obj);
+        if (!v.ok) { el.querySelector('#pinErr').textContent = v.error; return; }
+        var d = v.db;
+        d.shop = d.shop || { name: '', phone: '' };
+        d.settings = d.settings || { agingDays: 30, receiptSeq: 1 };
+        state.db = d; save();
+        unlocked = true;
+        el.remove(); render();
+        toast('رجعت النسخة واتشال القفل', 'ok');
+      };
+      fr.readAsText(f);
+    });
+  }
+
+  function pinSheet(mode) {
+    var changing = mode === 'change' || mode === 'remove';
+    openSheet(
+      '<h3>' + (mode === 'set' ? 'اقفل التطبيق برقم سري' : mode === 'change' ? 'تغيير الرقم السري' : 'شيل القفل') + '</h3>' +
+      (changing ? '<div class="field"><label>الرقم الحالي</label><input id="pinOld" type="password" inputmode="numeric" maxlength="8"></div>' : '') +
+      (mode === 'remove' ? '' :
+        '<div class="field"><label>الرقم الجديد (٤ أرقام على الأقل)</label><input id="pinNew" type="password" inputmode="numeric" maxlength="8"></div>' +
+        '<div class="field"><label>تأكيد الرقم</label><input id="pinNew2" type="password" inputmode="numeric" maxlength="8"></div>') +
+      '<div class="warn-box">لو نسيت الرقم، البيانات مش هتفتح. الحل الوحيد نسخة احتياطية من ملف.</div>' +
+      '<div class="err" id="pinErr2"></div>' +
+      '<div class="btn-row"><button class="btn ghost" data-act="close-sheet">إلغاء</button>' +
+      '<button class="btn ' + (mode === 'remove' ? 'danger' : 'primary') + '" id="pinSave2">' + (mode === 'remove' ? 'شيل القفل' : 'حفظ') + '</button></div>',
+      function (sheet) {
+        $('#pinSave2', sheet).addEventListener('click', function () {
+          var err = $('#pinErr2', sheet);
+          var oldPin = changing ? ($('#pinOld', sheet).value || '').trim() : '';
+          var np = mode === 'remove' ? '' : ($('#pinNew', sheet).value || '').trim();
+          var np2 = mode === 'remove' ? '' : ($('#pinNew2', sheet).value || '').trim();
+          if (mode !== 'set' && !/^\d{4,8}$/.test(oldPin)) { err.textContent = 'اكتب الرقم الحالي (أرقام)'; return; }
+          if (mode !== 'remove') {
+            if (!/^\d{4,8}$/.test(np)) { err.textContent = 'الرقم الجديد لازم ٤ أرقام على الأقل'; return; }
+            if (np !== np2) { err.textContent = 'الرقمين مش زي بعض'; return; }
+          }
+          function finish() {
+            state.db.settings = state.db.settings || {};
+            if (mode === 'remove') {
+              delete state.db.settings.pinHash; delete state.db.settings.pinSalt;
+              save(); closeSheet(); render(); toast('اتشال القفل', 'ok');
+              return;
+            }
+            var salt = C.uid();
+            hashPin(np, salt).then(function (h) {
+              state.db.settings.pinSalt = salt;
+              state.db.settings.pinHash = h;
+              save(); closeSheet(); render();
+              toast('القفل اتظبط', 'ok');
+            });
+          }
+          if (mode === 'set') { finish(); return; }
+          hashPin(oldPin, state.db.settings.pinSalt || '').then(function (h) {
+            if (h !== state.db.settings.pinHash) { err.textContent = 'الرقم الحالي غلط'; return; }
+            finish();
+          });
+        });
+      }
+    );
+  }
+
   /* ---------------- welcome ---------------- */
   function welcomeSheet() {
     openSheet(
@@ -749,6 +885,9 @@
       save(); render(); toast('اتحفظ', 'ok');
       return;
     }
+    if (act === 'set-pin') { pinSheet('set'); return; }
+    if (act === 'change-pin') { pinSheet('change'); return; }
+    if (act === 'remove-pin') { pinSheet('remove'); return; }
     if (act === 'load-demo') { loadDemo(); return; }
     if (act === 'clear-demo') { clearDemo(); return; }
     if (act === 'export') { exportBackup(); return; }
@@ -802,7 +941,8 @@
     $('#brandBtn').addEventListener('click', function () { go('#/customers'); });
     if (!location.hash) location.hash = '#/customers';
     render();
-    if (!state.db.shop.name && !state.db.parties.length) setTimeout(welcomeSheet, 250);
+    if (hasPin() && !unlocked) showLock();
+    else if (!state.db.shop.name && !state.db.parties.length) setTimeout(welcomeSheet, 250);
     window.DaftarApp = { state: state, render: render, save: save };
   }
 

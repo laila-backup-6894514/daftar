@@ -168,3 +168,16 @@ main{padding:var(--pad);max-width:680px;margin:0 auto}
 .sheet .x{position:absolute;top:12px;left:12px;width:36px;height:36px;border-radius:12px;background:#f1f4f7;
   color:#6b7280;font-size:15px;font-weight:800;display:grid;place-items:center}
 .sheet .x:active{background:#e5e7eb}
+
+/* ---------- lock ---------- */
+.lock{position:fixed;inset:0;z-index:200;background:linear-gradient(160deg,#0f766e,#0b5f59);
+  display:grid;place-items:center;padding:22px}
+.lock-box{background:#fff;border-radius:24px;padding:22px;width:100%;max-width:360px;text-align:center;
+  box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.lock-ico{font-size:32px;line-height:1}
+.lock-box h2{font-size:20px;margin:6px 0 2px}
+.lock-box p{color:#6b7280;font-weight:600;margin:0 0 14px;font-size:14.5px}
+.lock-box input{width:100%;height:62px;border:1.5px solid #e5e7eb;border-radius:16px;text-align:center;
+  font-size:26px;letter-spacing:10px;margin-bottom:8px;background:#fbfcfd;outline:0}
+.lock-box input:focus{border-color:#0f766e;background:#fff}
+.lock-box .err{margin:0 0 8px}
