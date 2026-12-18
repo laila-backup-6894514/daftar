@@ -244,7 +244,21 @@ def main():
         check('اسم المحل اتعدل', page.locator('#shopName').inner_text().strip() == 'محل النور ٢')
         check('مدة التأخير اتعدلت', page.input_value('#setAging') == '15')
 
+        # 14أ بحث بالهمزات + دفعة مكررة
+        page.click('a[data-tab="customers"]'); page.wait_for_timeout(300)
+        page.fill('#q', 'احمد'); page.wait_for_timeout(300)
+        check('البحث بيلاقي «أحمد» من غير همزة', page.locator('a.card-row').count() >= 1, page.locator('a.card-row').count())
+        page.fill('#q', ''); page.wait_for_timeout(250)
+        page.click('a.card-row'); page.wait_for_timeout(300)
+        page.click('[data-act="add-entry"][data-kind="charge"]'); page.wait_for_timeout(200)
+        page.fill('#eAmount', '77'); page.click('#eSave'); page.wait_for_timeout(350)
+        page.click('[data-act="add-entry"][data-kind="charge"]'); page.wait_for_timeout(200)
+        page.fill('#eAmount', '77'); page.click('#eSave'); page.wait_for_timeout(350)
+        check('الحركة المكررة بتتنبه', 'زيها بنفس المبلغ' in page.locator('#eErr').inner_text())
+        page.click('#eSave'); page.wait_for_timeout(350)
+
         # 14ب بيانات تجريبية
+        page.click('a[data-tab="settings"]'); page.wait_for_timeout(300)
         page.click('[data-act="load-demo"]')
         page.wait_for_timeout(900)
         page.click('a[data-tab="customers"]')

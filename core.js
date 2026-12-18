@@ -37,6 +37,16 @@
   }
 
   /* ---------------- التليفون وواتساب ---------------- */
+  function normAr(s) {
+    return String(s == null ? '' : s)
+      .replace(/[\u064B-\u0652\u0670]/g, '')
+      .replace(/[\u0622\u0623\u0625\u0671]/g, '\u0627')
+      .replace(/\u0649/g, '\u064A')
+      .replace(/\u0629/g, '\u0647')
+      .replace(/\u0640/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
   function normalizePhone(raw) {
     var s = toLatinDigits(raw).replace(/[^\d]/g, '');
     if (!s) return '';
@@ -152,7 +162,7 @@
       if (opts.type && p.type !== opts.type) return false;
       if (opts.includeArchived ? false : p.archived) return false;
       if (!q) return true;
-      return (p.name || '').indexOf(q) > -1 || (p.phone || '').indexOf(toLatinDigits(q)) > -1;
+      return normAr(p.name).indexOf(normAr(q)) > -1 || (p.phone || '').indexOf(toLatinDigits(q)) > -1;
     }).map(function (p) { return partyRow(db, p, today, agingDays); });
     var sort = opts.sort || 'balance';
     rows.sort(function (a, b) {
@@ -215,7 +225,7 @@
 
   return {
     toLatinDigits: toLatinDigits, parseAmount: parseAmount, fmtMoney: fmtMoney, moneyInput: moneyInput,
-    normalizePhone: normalizePhone, waLink: waLink, reminderText: reminderText, receiptText: receiptText,
+    normAr: normAr, normalizePhone: normalizePhone, waLink: waLink, reminderText: reminderText, receiptText: receiptText,
     keyOf: keyOf, parseKey: parseKey, todayKey: todayKey, daysBetween: daysBetween, fmtDate: fmtDate,
     fmtDateShort: fmtDateShort, fmtDateHuman: fmtDateHuman, monthStart: monthStart, monthEnd: monthEnd,
     monthLabel: monthLabel, addMonths: addMonths, uid: uid, entriesOf: entriesOf, balanceOf: balanceOf,

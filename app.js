@@ -171,7 +171,7 @@
       }).join('') + '</div>';
     }
 
-    return demoBanner() + head + body +
+    return demoBanner() + backupBanner() + head + body +
       '<button class="fab" data-act="add-party" data-type="' + type + '">＋ ' + (isSup ? 'مورد' : 'عميل') + '</button>';
   }
 
@@ -474,6 +474,16 @@
           var note = $('#eNote', sheet).value.trim();
           if (!amt) { $('#eErr', sheet).textContent = 'اكتب مبلغ صحيح أكبر من صفر'; return; }
           if (!C.parseKey(date)) { $('#eErr', sheet).textContent = 'التاريخ مش صح'; return; }
+          if (!sheet.getAttribute('data-dupeok')) {
+            var same = state.db.entries.filter(function (x) {
+              return x.partyId === p.id && x.kind === curKind && x.amount === amt && x.date === date;
+            });
+            if (same.length) {
+              sheet.setAttribute('data-dupeok', '1');
+              $('#eErr', sheet).textContent = 'في حركة زيها بنفس المبلغ ونفس اليوم مسجلة قبل كده. اضغط «حفظ» تاني لو دي حركة تانية فعلًا.';
+              return;
+            }
+          }
           var e = {
             id: C.uid(), partyId: p.id, kind: curKind, amount: amt, date: date, note: note, createdAt: Date.now()
           };
@@ -600,6 +610,9 @@
     var blob = new Blob([data], { type: 'application/json' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
+    state.db.settings = state.db.settings || {};
+    state.db.settings.lastBackup = C.todayKey();
+    save();
     a.download = 'daftar-backup-' + C.todayKey() + '.json';
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
@@ -634,6 +647,16 @@
         save(); render(); toast('اتمسحت البيانات التجريبية', 'ok');
       }
     });
+  }
+  function backupBanner() {
+    if (!state.db.entries.length || state.db.entries.length < 10) return '';
+    var last = (state.db.settings && state.db.settings.lastBackup) || '';
+    var days = last ? C.daysBetween(last, C.todayKey()) : 999;
+    if (days < 7) return '';
+    return '<div class="warn-box" style="display:flex;align-items:center;gap:10px;margin-bottom:12px">' +
+      '<div style="flex:1">' + (last ? 'آخر نسخة احتياطية من ' + days + ' يوم.' : 'معملتش نسخة احتياطية لسه.') +
+      ' لو الموبايل ضاع أو بيانات المتصفح اتمسحت، الديون تروح.</div>' +
+      '<button class="btn" style="height:38px;min-width:auto;padding:0 12px;font-size:13.5px" data-act="export">نزّل</button></div>';
   }
   function demoBanner() {
     if (!state.db.settings || !state.db.settings.demo) return '';
