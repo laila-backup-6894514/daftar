@@ -72,6 +72,12 @@
     for (var i = 0; i < state.db.entries.length; i++) if (state.db.entries[i].id === id) return state.db.entries[i];
     return null;
   }
+  function plural(n, forms) {
+    if (n === 1) return forms[0];
+    if (n === 2) return forms[1];
+    if (n >= 3 && n <= 10) return forms[2];
+    return forms[3] || forms[0];
+  }
   function label(party, kind) {
     var sup = party.type === 'supplier';
     if (kind === 'charge') return sup ? 'مشتريات آجلة (علينا له)' : 'دين جديد (عليه)';
@@ -87,7 +93,7 @@
     var shop = (state.db.shop && state.db.shop.name) || 'دفتر الديون';
     $('#shopName').textContent = shop;
     var s = C.stats(state.db);
-    $('#shopSub').textContent = s.parties ? (s.parties + ' حساب · ' + C.fmtMoney(s.customersDebt) + ' جنيه عند الناس') : 'شغل على الجهاز، من غير نت';
+    $('#shopSub').textContent = s.parties ? (plural(s.parties, ['حساب واحد', 'حسابين', s.parties + ' حسابات', s.parties + ' حساب']) + ' · ' + C.fmtMoney(s.customersDebt) + ' جنيه عند الناس') : 'شغل على الجهاز، من غير نت';
   }
 
   /* ---------------- router ---------------- */
@@ -217,6 +223,7 @@
       '<div class="section-title">كشف الحساب (' + st.length + ' حركة)</div>' + hist +
       '<div class="btn-row" style="margin-top:16px">' +
         '<button class="btn ghost" data-act="share-statement" data-id="' + p.id + '">نسخ كشف الحساب</button>' +
+        (p.phone ? '<button class="btn wa" data-act="wa-statement" data-id="' + p.id + '">كشف الحساب واتساب</button>' : '') +
         '<button class="btn ghost" data-act="delete-party" data-id="' + p.id + '" style="color:#dc2626">حذف الحساب</button>' +
       '</div>';
   }
@@ -643,6 +650,11 @@
       return;
     }
     if (act === 'share-statement') { copyText(statementText(id), 'كشف الحساب اتنسخ'); return; }
+    if (act === 'wa-statement') {
+      var pw = party(id);
+      if (pw && pw.phone) window.open(C.waLink(pw.phone, statementText(id)), '_blank');
+      return;
+    }
     if (act === 'delete-entry') {
       var e1 = entry(id); if (!e1) return;
       confirmSheet({

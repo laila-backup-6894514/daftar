@@ -152,6 +152,36 @@ def main():
         check('النسخة فيها الحساب والحركات', len(data['parties']) == 1 and len(data['entries']) == 2, data)
         check('النسخة فيها اسم المحل', data['shop']['name'] == 'محل النور', data.get('shop'))
 
+        # 10ب استرجاع النسخة بعد مسح كل حاجة
+        page.click('[data-act="wipe"]')
+        page.wait_for_timeout(200)
+        page.click('#confirmYes')
+        page.wait_for_timeout(250)
+        page.click('a[data-tab="customers"]')
+        page.wait_for_timeout(300)
+        check('المسح فضّى البيانات', 'مفيش عملاء' in page.locator('#view').inner_text())
+        page.click('a[data-tab="settings"]')
+        page.wait_for_timeout(250)
+        page.set_input_files('#importFile', path)
+        page.wait_for_timeout(400)
+        page.click('#confirmYes')
+        page.wait_for_timeout(400)
+        page.click('a[data-tab="customers"]')
+        page.wait_for_timeout(300)
+        check('النسخة رجّعت العميل', 'أحمد علي' in page.locator('#view').inner_text())
+        page.click('a.card-row')
+        page.wait_for_timeout(300)
+        check('النسخة رجّعت الرصيد', '150.50' in page.locator('.bal-card .val').inner_text())
+
+        # 10ج كشف الحساب على واتساب
+        page.click('[data-act="wa-statement"]')
+        page.wait_for_timeout(250)
+        opens2 = page.evaluate('window.__opens')
+        import urllib.parse as _up
+        last = _up.unquote(opens2[-1]) if opens2 else ''
+        check('كشف الحساب بيتبعت واتساب', 'كشف حساب' in last and 'wa.me/201012345678' in (opens2[-1] if opens2 else ''), last[:120])
+        check('كشف الحساب فيه الحركات', 'رز وسكر' in last and '150.50' in last, last[:200])
+
         # 11 حذف حركة
         page.click('a[data-tab="customers"]')
         page.wait_for_timeout(200)
