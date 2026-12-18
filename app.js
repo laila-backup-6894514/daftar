@@ -171,7 +171,7 @@
       }).join('') + '</div>';
     }
 
-    return head + body +
+    return demoBanner() + head + body +
       '<button class="fab" data-act="add-party" data-type="' + type + '">＋ ' + (isSup ? 'مورد' : 'عميل') + '</button>';
   }
 
@@ -196,7 +196,7 @@
       '</div></button>';
     }).join('') : '<div class="empty"><div class="e-ico">🧾</div>مفيش حركات على الحساب ده لسه</div>';
 
-    return '<div class="party-head">' +
+    return demoBanner() + '<div class="party-head">' +
         '<div style="display:flex;align-items:flex-start;gap:10px">' +
           '<div style="flex:1"><div class="nm">' + esc(p.name) + '</div>' +
             (p.phone ? '<div class="ph">' + esc(p.phone) + '</div>' : '') +
@@ -349,6 +349,13 @@
       }).join('') + '</select></div>' +
       '<button class="btn primary" data-act="save-settings" style="width:100%">حفظ</button>' +
 
+      '<div class="section-title">بيانات تجريبية</div>' +
+      '<div class="hint">بيانات وهمية لمحل خيالي (١٠٠ حساب وحركات على ٦ شهور) عشان تشوف الشكل والتقارير. مش بيانات حقيقية، وتتمسح بزرار.</div>' +
+      '<div class="btn-row">' +
+        '<button class="btn" data-act="load-demo">حمّل بيانات تجريبية</button>' +
+        (demoCount() ? '<button class="btn danger" data-act="clear-demo">امسح التجريبي (' + demoCount() + ')</button>' : '') +
+      '</div>' +
+
       '<div class="section-title">النسخ الاحتياطي</div>' +
       '<div class="warn-box">البيانات متخزنة على الجهاز ده بس. لو مسحت بيانات المتصفح أو غيّرت الموبايل تروح. نزّل نسخة كل فترة.</div>' +
       '<div class="btn-row"><button class="btn" data-act="export">⬇ نزّل نسخة</button>' +
@@ -382,6 +389,14 @@
           var note = $('#pNote', sheet).value.trim();
           if (!name) { $('#pErr', sheet).textContent = 'اكتب الاسم الأول'; return; }
           if (phone && C.normalizePhone(phone).length < 8) { $('#pErr', sheet).textContent = 'رقم التليفون شكله ناقص'; return; }
+          var dup = state.db.parties.filter(function (x) {
+            return x.id !== (existing && existing.id) && x.type === type && !x.archived && x.name.trim() === name;
+          });
+          if (dup.length && !sheet.getAttribute('data-dupok')) {
+            sheet.setAttribute('data-dupok', '1');
+            $('#pErr', sheet).textContent = 'في حساب تاني بنفس الاسم ده. اضغط «حفظ» تاني لو ده حساب مختلف فعلًا.';
+            return;
+          }
           if (existing) {
             existing.name = name; existing.phone = phone; existing.note = note;
           } else {
@@ -581,6 +596,43 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
     toast('نزلت النسخة', 'ok');
   }
+  function demoCount() {
+    return (state.db.parties || []).filter(function (p) { return p.demo; }).length;
+  }
+  function loadDemo() {
+    if (!window.Demo) { toast('ملف البيانات التجريبية مش موجود', 'bad'); return; }
+    var d = window.Demo.build();
+    state.db.parties = (state.db.parties || []).concat(d.parties);
+    state.db.entries = (state.db.entries || []).concat(d.entries);
+    state.db.settings = state.db.settings || {};
+    var maxNo = 0;
+    state.db.entries.forEach(function (e) { if (e.no && e.no > maxNo) maxNo = e.no; });
+    state.db.settings.receiptSeq = Math.max(state.db.settings.receiptSeq || 1, maxNo + 1);
+    state.db.settings.demo = true;
+    save(); render(); toast('اتحمّلت ' + d.parties.length + ' حساب تجريبي', 'ok');
+  }
+  function clearDemo() {
+    var n = demoCount();
+    confirmSheet({
+      title: 'مسح البيانات التجريبية', danger: true, yes: 'امسحها',
+      body: 'هتتشال ' + n + ' حساب تجريبي وكل الحركات بتاعتهم. أي حاجة إنت سجلتها بإيدك هتفضل زي ما هي.',
+      onYes: function () {
+        var ids = {};
+        state.db.parties.forEach(function (p) { if (p.demo) ids[p.id] = 1; });
+        state.db.parties = state.db.parties.filter(function (p) { return !p.demo; });
+        state.db.entries = state.db.entries.filter(function (e) { return !e.demo && !ids[e.partyId]; });
+        state.db.settings.demo = false;
+        save(); render(); toast('اتمسحت البيانات التجريبية', 'ok');
+      }
+    });
+  }
+  function demoBanner() {
+    if (!state.db.settings || !state.db.settings.demo) return '';
+    return '<div class="warn-box" style="display:flex;align-items:center;gap:10px;margin-bottom:12px">' +
+      '<div style="flex:1">دي بيانات تجريبية (وهمية) عشان تشوف الشكل. امسحها قبل ما تسجل بيانات حقيقية.</div>' +
+      '<button class="btn danger" style="height:38px;min-width:auto;padding:0 12px;font-size:13.5px" data-act="clear-demo">امسح</button></div>';
+  }
+
   function importBackup(file) {
     var fr = new FileReader();
     fr.onload = function () {
@@ -610,8 +662,15 @@
       '<p style="margin:0 0 14px;color:#6b7280;font-weight:600">اكتب اسم المحل، وهو اللي هيظهر في رسايل الواتساب والسندات.</p>' +
       '<div class="field"><label>اسم المحل</label><input id="wShop" placeholder="مثال: محل النور"></div>' +
       '<div class="btn-row"><button class="btn ghost" data-act="close-sheet">بعدين</button>' +
-      '<button class="btn primary" id="wSave">يلا نبدأ</button></div>',
+      '<button class="btn primary" id="wSave">يلا نبدأ</button></div>' +
+      '<div class="btn-row"><button class="btn" id="wDemo" style="width:100%">شوفها الأول ببيانات تجريبية</button></div>' +
+      '<div class="hint">البيانات التجريبية وهمية وبتتمسح بزرار من الإعدادات.</div>',
       function (sheet) {
+        $('#wDemo', sheet).addEventListener('click', function () {
+          state.db.shop = state.db.shop || {};
+          state.db.shop.name = 'محل النور';
+          closeSheet(); loadDemo(); go('#/customers');
+        });
         $('#wSave', sheet).addEventListener('click', function () {
           var n = $('#wShop', sheet).value.trim();
           state.db.shop = state.db.shop || {};
@@ -690,6 +749,8 @@
       save(); render(); toast('اتحفظ', 'ok');
       return;
     }
+    if (act === 'load-demo') { loadDemo(); return; }
+    if (act === 'clear-demo') { clearDemo(); return; }
     if (act === 'export') { exportBackup(); return; }
     if (act === 'import') { $('#importFile').click(); return; }
     if (act === 'wipe') {

@@ -244,6 +244,32 @@ def main():
         check('اسم المحل اتعدل', page.locator('#shopName').inner_text().strip() == 'محل النور ٢')
         check('مدة التأخير اتعدلت', page.input_value('#setAging') == '15')
 
+        # 14ب بيانات تجريبية
+        page.click('[data-act="load-demo"]')
+        page.wait_for_timeout(900)
+        page.click('a[data-tab="customers"]')
+        page.wait_for_timeout(500)
+        check('البيانات التجريبية ظهرت', page.locator('a.card-row').count() > 40, page.locator('a.card-row').count())
+        check('في لافتة بتقول إنها تجريبية', 'بيانات تجريبية' in page.locator('#view').inner_text())
+        page.click('a[data-tab="reports"]'); page.wait_for_timeout(500)
+        rep2 = page.locator('#view').inner_text()
+        check('تقرير الشهر بقى فيه أرقام', len(rep2) > 200, rep2[:100])
+        page.click('[data-act="report-tab"][data-tab="overdue"]'); page.wait_for_timeout(400)
+        check('المتأخرات فيها ناس', 'متأخر' in page.locator('#view').inner_text())
+        page.click('a[data-tab="settings"]'); page.wait_for_timeout(400)
+        page.click('[data-act="clear-demo"]'); page.wait_for_timeout(300)
+        page.click('#confirmYes'); page.wait_for_timeout(500)
+        page.click('a[data-tab="customers"]'); page.wait_for_timeout(400)
+        check('التجريبي اتمسح ورجع الحقيقي', page.locator('a.card-row').count() == 1, page.locator('a.card-row').count())
+
+        # 14ج منع تكرار الاسم
+        page.click('[data-act="add-party"]'); page.wait_for_timeout(200)
+        page.fill('#pName', 'أحمد علي'); page.click('#pSave'); page.wait_for_timeout(300)
+        check('الاسم المكرر بيتنبه', 'حساب تاني بنفس الاسم' in page.locator('#pErr').inner_text())
+        check('الحساب المكرر مااتضافش', page.locator('a.card-row').count() == 1, page.locator('a.card-row').count())
+        page.click('#pSave'); page.wait_for_timeout(300)
+        check('لو أكد بيتضاف', page.locator('a.card-row').count() == 2, page.locator('a.card-row').count())
+
         # 15 لقطات
         os.makedirs('/downloads', exist_ok=True)
         page.click('a[data-tab="customers"]'); page.wait_for_timeout(300)

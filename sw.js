@@ -1,6 +1,6 @@
 /* كاش الأبليكيشن عشان يفتح من غير نت */
-var V = 'daftar-v1';
-var FILES = ['./', 'index.html', 'app.css', 'core.js', 'app.js', 'manifest.webmanifest',
+var V = 'daftar-v2';
+var FILES = ['./', 'index.html', 'app.css', 'core.js', 'app.js', 'demo.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(V).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
